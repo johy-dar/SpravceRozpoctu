@@ -3,7 +3,9 @@
 //  Semestrální projekt – Informace a systémy
 // ==========================================
 
-Console.OutputEncoding = System.Text.Encoding.UTF8; // aby fungovala čeština
+using System.Globalization;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8; // aby fungovala čeština a znak █
 
 // ---------- DATA ----------
 string[] kategorie = { "Bydlení", "Jídlo", "Doprava", "Volný čas", "Ostatní" };
@@ -25,6 +27,7 @@ while (programBezi)
     Console.WriteLine("2 - Přidat výdaj");
     Console.WriteLine("3 - Nastavit limit");
     Console.WriteLine("4 - Přehled měsíce");
+    Console.WriteLine("5 - Roční statistiky");
     Console.WriteLine("0 - Konec");
     Console.Write("Vyber možnost: ");
 
@@ -44,6 +47,9 @@ while (programBezi)
             break;
         case "4":
             VypisPrehledMesice();
+            break;
+        case "5":
+            VypisStatistiky();
             break;
         case "0":
             programBezi = false;
@@ -149,6 +155,142 @@ void VypisPrehledMesice()
     Console.ResetColor(); // vrátíme normální barvu
 }
 
+// Roční statistiky: součty, průměr, nejdražší měsíc, seřazení kategorií a top 3
+void VypisStatistiky()
+{
+    Console.WriteLine("===== ROČNÍ STATISTIKY =====");
+
+    // --- 1) Součty: za každý měsíc, za každou kategorii a za celý rok ---
+    double[] vydajeMesice = new double[12];
+    double[] vydajeKategorie = new double[kategorie.Length];
+    double celkemPrijmy = 0;
+    double celkemVydaje = 0;
+
+    for (int m = 0; m < 12; m++)
+    {
+        celkemPrijmy += prijmy[m];
+
+        for (int k = 0; k < kategorie.Length; k++)
+        {
+            vydajeMesice[m] += vydaje[m, k];     // součet řádku tabulky (měsíc)
+            vydajeKategorie[k] += vydaje[m, k];  // součet sloupce tabulky (kategorie)
+            celkemVydaje += vydaje[m, k];        // součet celé tabulky
+        }
+    }
+
+    // Bez výdajů nemá smysl počítat průměr ani řadit
+    if (celkemVydaje == 0)
+    {
+        VypisVarovani("Zatím nejsou zadané žádné výdaje.");
+        return;
+    }
+
+    Console.WriteLine($"{"Příjmy za rok",-24} {celkemPrijmy,12:N2} Kč");
+    Console.WriteLine($"{"Výdaje za rok",-24} {celkemVydaje,12:N2} Kč");
+
+    double rocniZustatek = celkemPrijmy - celkemVydaje;
+    if (rocniZustatek < 0)
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+    }
+    else
+    {
+        Console.ForegroundColor = ConsoleColor.Green;
+    }
+    Console.WriteLine($"{"Roční zůstatek",-24} {rocniZustatek,12:N2} Kč");
+    Console.ResetColor();
+
+    // --- 2) PRŮMĚR: průměrné výdaje za měsíc (jen měsíce, kde nějaké výdaje jsou) ---
+    int pocetMesicuSVydaji = 0;
+    for (int m = 0; m < 12; m++)
+    {
+        if (vydajeMesice[m] > 0)
+        {
+            pocetMesicuSVydaji++;
+        }
+    }
+    double prumer = celkemVydaje / pocetMesicuSVydaji; // double / int = desetinné číslo
+    Console.WriteLine($"{"Průměrné výdaje/měsíc",-24} {prumer,12:N2} Kč");
+
+    // --- 3) EXTRÉM: nejdražší měsíc (maximum a VŠECHNY jeho pozice) ---
+    double max = vydajeMesice[0];
+    for (int m = 1; m < 12; m++)
+    {
+        if (vydajeMesice[m] > max)
+        {
+            max = vydajeMesice[m];
+        }
+    }
+
+    string nejdrazsiMesice = "";
+    for (int m = 0; m < 12; m++)
+    {
+        if (vydajeMesice[m] == max)          // může jich být víc se stejnou částkou
+        {
+            if (nejdrazsiMesice != "")
+            {
+                nejdrazsiMesice += ", ";
+            }
+            nejdrazsiMesice += mesice[m];
+        }
+    }
+    Console.WriteLine($"{"Nejdražší měsíc",-24} {nejdrazsiMesice} ({max:N2} Kč)");
+
+    // --- 4) ŘAZENÍ: bubble sort kategorií podle útraty (od největší) ---
+    // Uděláme si kopie, aby původní pole zůstala beze změny
+    string[] serazeneNazvy = new string[kategorie.Length];
+    double[] serazeneCastky = new double[kategorie.Length];
+    for (int k = 0; k < kategorie.Length; k++)
+    {
+        serazeneNazvy[k] = kategorie[k];
+        serazeneCastky[k] = vydajeKategorie[k];
+    }
+
+    int n = serazeneCastky.Length;
+    for (int i = 0; i < n - 1; i++)
+    {
+        for (int j = 0; j < n - 1 - i; j++)
+        {
+            // Když je vlevo menší číslo než vpravo, prohodíme je (řadíme sestupně)
+            if (serazeneCastky[j] < serazeneCastky[j + 1])
+            {
+                double pomocnaCastka = serazeneCastky[j];
+                serazeneCastky[j] = serazeneCastky[j + 1];
+                serazeneCastky[j + 1] = pomocnaCastka;
+
+                // Se stejným prohozením musíme prohodit i názvy, aby k sobě pořád patřily
+                string pomocnyNazev = serazeneNazvy[j];
+                serazeneNazvy[j] = serazeneNazvy[j + 1];
+                serazeneNazvy[j + 1] = pomocnyNazev;
+            }
+        }
+    }
+
+    // Výpis seřazených kategorií s textovým grafem
+    Console.WriteLine();
+    Console.WriteLine("Kategorie podle útraty:");
+    for (int i = 0; i < n; i++)
+    {
+        // Délka sloupečku: největší kategorie má 20 znaků, ostatní poměrně méně
+        int delka = (int)Math.Round(serazeneCastky[i] / serazeneCastky[0] * 20);
+        string graf = new string('█', delka);
+        Console.WriteLine($"  {serazeneNazvy[i],-12} {graf,-20} {serazeneCastky[i],12:N2} Kč");
+    }
+
+    // --- 5) STUPNĚ VÍTĚZŮ: top 3 kategorie (jen ty, kde nějaké výdaje jsou) ---
+    Console.WriteLine();
+    Console.WriteLine("Stupně vítězů – kde utrácíš nejvíc:");
+    for (int i = 0; i < 3 && i < n; i++)
+    {
+        if (serazeneCastky[i] > 0)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine($"  {i + 1}. místo: {serazeneNazvy[i]} ({serazeneCastky[i]:N2} Kč)");
+            Console.ResetColor();
+        }
+    }
+}
+
 
 // =====================================================
 //  POMOCNÉ METODY – výběr a bezpečné načítání vstupů
@@ -198,8 +340,7 @@ double NactiCastku(string zprava, double min, double max)
         Console.Write(zprava);
         string? vstup = Console.ReadLine()?.Replace(',', '.');
 
-        if (double.TryParse(vstup, System.Globalization.NumberStyles.Float,
-                            System.Globalization.CultureInfo.InvariantCulture, out double castka)
+        if (double.TryParse(vstup, NumberStyles.Float, CultureInfo.InvariantCulture, out double castka)
             && castka >= min && castka <= max)
         {
             return castka;
