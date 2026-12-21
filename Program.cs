@@ -43,7 +43,7 @@ while (programBezi)
             NastavLimit();
             break;
         case "4":
-            Console.WriteLine("Tady bude přehled.");
+            VypisPrehledMesice();
             break;
         case "0":
             programBezi = false;
@@ -96,6 +96,57 @@ void NastavLimit()
 
     limity[kat] = limit;
     VypisUspech($"Limit pro {kategorie[kat]} nastaven na {limit:N2} Kč.");
+}
+
+// Vypíše přehled vybraného měsíce: výdaje po kategoriích, barvy podle limitu, zůstatek
+void VypisPrehledMesice()
+{
+    int mesic = VyberMesic();
+    Console.WriteLine();
+    Console.WriteLine($"===== PŘEHLED: {mesice[mesic].ToUpper()} =====");
+
+    double celkemVydaje = 0;
+
+    // Projdeme všechny kategorie v daném měsíci
+    for (int k = 0; k < kategorie.Length; k++)
+    {
+        double castka = vydaje[mesic, k];
+
+        // Barva podle limitu: červená = překročen, žlutá = nad 80 %, jinak normální
+        if (limity[k] > 0 && castka > limity[k])
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+        }
+        else if (limity[k] > 0 && castka > limity[k] * 0.8)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+        }
+
+        Console.WriteLine($"{kategorie[k],-12} {castka,12:N2} Kč");
+        Console.ResetColor();
+
+        celkemVydaje += castka; // přičteme výdaj kategorie k celkovému součtu
+    }
+
+    Console.WriteLine("-----------------------------");
+    Console.WriteLine($"{"Příjmy",-12} {prijmy[mesic],12:N2} Kč");
+    Console.WriteLine($"{"Výdaje",-12} {celkemVydaje,12:N2} Kč");
+
+    // Zůstatek = příjmy měsíce minus všechny výdaje měsíce
+    double zustatek = prijmy[mesic] - celkemVydaje;
+
+    // Barva podle zůstatku: v mínusu červeně, jinak zeleně
+    if (zustatek < 0)
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+    }
+    else
+    {
+        Console.ForegroundColor = ConsoleColor.Green;
+    }
+
+    Console.WriteLine($"{"Zůstatek",-12} {zustatek,12:N2} Kč");
+    Console.ResetColor(); // vrátíme normální barvu
 }
 
 
