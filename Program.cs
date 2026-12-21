@@ -16,6 +16,11 @@ double[] prijmy = new double[12];                     // příjem v každém mě
 double[,] vydaje = new double[12, kategorie.Length];  // výdaje: [měsíc, kategorie]
 double[] limity = new double[kategorie.Length];       // limit pro každou kategorii (0 = bez limitu)
 
+const string souborDat = "rozpocet.txt";              // soubor, do kterého se data ukládají
+
+// Při spuštění zkusíme načíst data uložená minule
+NactiData();
+
 // ---------- HLAVNÍ MENU ----------
 bool programBezi = true;
 
@@ -60,7 +65,8 @@ while (programBezi)
     }
 }
 
-Console.WriteLine("Nashledanou!");
+UlozData();
+Console.WriteLine("Data uložena. Nashledanou!");
 
 
 // =====================================================
@@ -75,6 +81,7 @@ void PridejPrijem()
 
     prijmy[mesic] += castka; // += znamená "přičti k tomu, co už tam je"
     VypisUspech($"Příjem {castka:N2} Kč přidán do měsíce {mesice[mesic]}.");
+    UlozData();
 }
 
 // Přidá výdaj do vybraného měsíce a kategorie, zkontroluje limit
@@ -92,6 +99,7 @@ void PridejVydaj()
     {
         VypisVarovani($"Pozor! V kategorii {kategorie[kat]} jsi překročila limit {limity[kat]:N2} Kč.");
     }
+    UlozData();
 }
 
 // Nastaví měsíční limit pro vybranou kategorii
@@ -102,6 +110,7 @@ void NastavLimit()
 
     limity[kat] = limit;
     VypisUspech($"Limit pro {kategorie[kat]} nastaven na {limit:N2} Kč.");
+    UlozData();
 }
 
 // Vypíše přehled vybraného měsíce: výdaje po kategoriích, barvy podle limitu, zůstatek
@@ -288,6 +297,95 @@ void VypisStatistiky()
             Console.WriteLine($"  {i + 1}. místo: {serazeneNazvy[i]} ({serazeneCastky[i]:N2} Kč)");
             Console.ResetColor();
         }
+    }
+}
+
+
+// =====================================================
+//  UKLÁDÁNÍ A NAČÍTÁNÍ DAT (soubor rozpocet.txt)
+// =====================================================
+// Formát souboru:
+//   1. řádek:      limity kategorií oddělené středníkem
+//   2.–13. řádek:  jeden měsíc: příjem;výdaj kat. 1;výdaj kat. 2;...
+
+// Uloží všechna data do souboru
+void UlozData()
+{
+    try
+    {
+        string[] radky = new string[13];
+
+        // 1. řádek: limity
+        string[] limityText = new string[kategorie.Length];
+        for (int k = 0; k < kategorie.Length; k++)
+        {
+            limityText[k] = limity[k].ToString(CultureInfo.InvariantCulture);
+        }
+        radky[0] = string.Join(";", limityText);
+
+        // Další řádky: měsíce
+        for (int m = 0; m < 12; m++)
+        {
+            string radek = prijmy[m].ToString(CultureInfo.InvariantCulture);
+            for (int k = 0; k < kategorie.Length; k++)
+            {
+                radek += ";" + vydaje[m, k].ToString(CultureInfo.InvariantCulture);
+            }
+            radky[m + 1] = radek;
+        }
+
+        File.WriteAllLines(souborDat, radky);
+    }
+    catch (Exception)
+    {
+        // try/catch zajistí, že program nespadne, když se soubor nedá zapsat
+        VypisChybu("Data se nepodařilo uložit.");
+    }
+}
+
+// Načte data ze souboru (pokud existuje)
+void NactiData()
+{
+    if (!File.Exists(souborDat))
+    {
+        return; // první spuštění – žádná data zatím nejsou
+    }
+
+    try
+    {
+        string[] radky = File.ReadAllLines(souborDat);
+
+        if (radky.Length < 13)
+        {
+            VypisVarovani("Soubor s daty je neúplný, začínám s prázdným rozpočtem.");
+            return;
+        }
+
+        // 1. řádek: limity
+        string[] limityText = radky[0].Split(';');
+        for (int k = 0; k < kategorie.Length && k < limityText.Length; k++)
+        {
+            double.TryParse(limityText[k], NumberStyles.Float, CultureInfo.InvariantCulture, out limity[k]);
+        }
+
+        // Další řádky: příjem a výdaje každého měsíce
+        for (int m = 0; m < 12; m++)
+        {
+            string[] casti = radky[m + 1].Split(';');
+
+            double.TryParse(casti[0], NumberStyles.Float, CultureInfo.InvariantCulture, out prijmy[m]);
+
+            for (int k = 0; k < kategorie.Length && k + 1 < casti.Length; k++)
+            {
+                double.TryParse(casti[k + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out vydaje[m, k]);
+            }
+        }
+
+        VypisUspech("Data načtena ze souboru.");
+    }
+    catch (Exception)
+    {
+        VypisChybu("Soubor se nepodařilo načíst, začínám s prázdným rozpočtem.");
     }
 }
 
